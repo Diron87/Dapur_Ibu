@@ -4,13 +4,15 @@ name: Build DAPUR IBU Android
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -25,19 +27,33 @@ jobs:
           gradle-version: '8.9'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
-      - name: Install SDK
+      - name: Install Android SDK packages
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extract project ZIP
+      - name: Extract DAPUR IBU project
         run: |
-          unzip -o DAPUR_IBU_Android_Project_v2.zip -d .
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'DAPUR_IBU_Android_Project_v2*.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Project ZIP not found!"
+            exit 1
+          fi
+          unzip -o "$ZIP_FILE" -d .
 
-      - name: Build APK and AAB
+      - name: Check project files
         run: |
-          gradle assembleRelease bundleRelease
+          test -f settings.gradle
+          test -f build.gradle
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+
+      - name: Build APK
+        run: gradle assembleRelease
+
+      - name: Build AAB
+        run: gradle bundleRelease
 
       - name: Upload APK and AAB
         uses: actions/upload-artifact@v4
@@ -46,3 +62,4 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
