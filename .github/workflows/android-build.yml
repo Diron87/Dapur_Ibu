@@ -10,7 +10,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,48 +25,41 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Locate Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> $GITHUB_ENV
-          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools" >> $GITHUB_PATH
-          echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin" >> $GITHUB_PATH
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "SDK Manager not found"
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Find and extract DAPUR IBU V4
+      - name: Extract DAPUR IBU V4
         run: |
-          ZIP_FILE=$(find . -type f -name 'DAPUR_IBU_Android_v4_100_Resipi.zip' -print -quit)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP versi 4 tidak dijumpai"
-            exit 1
-          fi
-          unzip -o "$ZIP_FILE" -d .
+          ZIP_FILE=$(find . -maxdepth 2 -type f -name 'DAPUR_IBU_v4_100_Resipi_Dengan_Ikon.zip' -print -quit)
+          test -n "$ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d "$RUNNER_TEMP/dapuribu-project"
+          cp -a "$RUNNER_TEMP/dapuribu-project/." .
 
-      - name: Verify project files
+      - name: Verify project
         run: |
           test -f settings.gradle
-          test -f build.gradle
           test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/assets/index.html
 
       - name: Build APK and AAB
-        run: |
-          gradle assembleRelease bundleRelease
+        run: gradle --no-daemon assembleDebug bundleRelease
 
-      - name: Upload APK and AAB
+      - name: Upload installable Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Dapur-Ibu-V4-100-Resipi
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
+          name: Dapur-Ibu-Debug-APK-INSTALL-THIS
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dapur-Ibu-Release-AAB
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
