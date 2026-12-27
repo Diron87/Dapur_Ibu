@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,38 +27,40 @@ jobs:
           gradle-version: '8.9'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
-      - name: Install SDK
+      - name: Install Android SDK packages
         run: |
+          yes | sdkmanager --licenses
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extract V3 project
+      - name: Find and extract DAPUR IBU V4
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -name 'DAPUR_IBU_Android_Project_v3.zip' -print -quit)
-          test -n "$ZIP_FILE"
+          ZIP_FILE=$(find . -type f -name 'DAPUR_IBU_Android_v4_100_Resipi.zip' -print -quit)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP versi 4 tidak dijumpai!"
+            exit 1
+          fi
+          echo "Using project: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .
 
-      - name: Enable AndroidX
+      - name: Verify project files
         run: |
-          echo "android.useAndroidX=true" > gradle.properties
-
-      - name: Verify Java launcher
-        run: |
-          test -f app/src/main/java/com/dapuribu/app/MainActivity.java
+          test -f settings.gradle
+          test -f build.gradle
+          test -f app/build.gradle
           test -f app/src/main/assets/index.html
+          test -f app/src/main/java/com/dapuribu/app/MainActivity.java
 
-      - name: Build installable Debug APK
-        run: gradle assembleDebug
-
-      - name: Build Release AAB
-        run: gradle bundleRelease
+      - name: Build APK and AAB
+        run: |
+          gradle assembleRelease bundleRelease
 
       - name: Upload APK and AAB
         uses: actions/upload-artifact@v4
         with:
-          name: Dapur-Ibu-V3
+          name: Dapur-Ibu-V4-100-Resipi
           path: |
-            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
